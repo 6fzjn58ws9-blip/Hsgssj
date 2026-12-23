@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>Live Mic Karaoke</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #111; color: #fff; padding: 2rem; }
+    .box { max-width: 520px; margin: auto; background: #1c1c24; padding: 1.5rem; border-radius: 14px; }
+    button { padding: 0.7rem 1.2rem; border: 0; border-radius: 8px; cursor: pointer; font-weight: 700; }
+    .row { margin: 1rem 0; display: flex; flex-direction: column; gap: 0.4rem; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>🎤 Live Mic Karaoke</h2>
+    <button id="toggleMic">تشغيل الميكروفون</button>
+
+    <div class="row">
+      <label>مستوى الصوت: <span id="gainVal">1.0</span></label>
+      <input id="gain" type="range" min="0" max="2.5" step="0.1" value="1" />
+    </div>
+
+    <div class="row">
+      <label>الصدى (Echo): <span id="echoVal">0.35</span></label>
+      <input id="echo" type="range" min="0" max="0.8" step="0.05" value="0.35" />
+    </div>
+
+    <div class="row">
+      <label>ملف الكاريوكي (Backing Track):</label>
+      <input id="track" type="file" accept="audio/*" />
+      <audio id="player" controls></audio>
+    </div>
+  </div>
+
+  <script>
+    let ctx, stream, source, gainNode, delayNode, feedbackNode;
+    const btn = document.getElementById("toggleMic");
+    const gainSlider = document.getElementById("gain");
+    const echoSlider = document.getElementById("echo");
+    const player = document.getElementById("player");
+
+    document.getElementById("track").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) player.src = URL.createObjectURL(file);
+    });
+
+    gainSlider.oninput = () => {
+      document.getElementById("gainVal").textContent = gainSlider.value;
+      if (gainNode) gainNode.gain.value = parseFloat(gainSlider.value);
+    };
+
+    echoSlider.oninput = () => {
+      document.getElementById("echoVal").textContent = echoSlider.value;
+      if (feedbackNode) feedbackNode.gain.value = parseFloat(echoSlider.value);
+    };
+
+    btn.onclick = async () => {
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        source = ctx.createMediaStreamSource(stream);
+
+        gainNode = ctx.createGain();
+        gainNode.gain.value = parseFloat(gainSlider.value);
+
+        delayNode = ctx.createDelay(1.0);
+        delayNode.delayTime.value = 0.25;
+
+        feedbackNode = ctx.createGain();
+        feedbackNode.gain.value = parseFloat(echoSlider.value);
+
+        source.connect(gainNode);
+        gainNode.connect(ctx.destination);
+
+        gainNode.connect(delayNode);
+        delayNode.connect(feedbackNode);
+        feedbackNode.connect(delayNode);
+        delayNode.connect(ctx.destination);
+
+        btn.textContent = "إيقاف الميكروفون";
+      } else {
+        stream.getTracks().forEach(t => t.stop());
+        await ctx.close();
+        ctx = null;
+        btn.textContent = "تشغيل الميكروفون";
+      }
+    };
+  </script>
+</body>
+</html>
